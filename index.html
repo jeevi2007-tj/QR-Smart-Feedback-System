@@ -1,0 +1,103 @@
+\<!DOCTYPE html>
+
+\<html lang="en"> \<head>     \<meta charset="UTF-8">     \<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+```
+<title>QR Smart Feedback | VSB College</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="style.css">
+```
+
+\</head>
+
+\<body>
+
+```
+<div class="container">
+
+    <div class="heart">💜</div>
+
+    <h1>We'd Love to Hear From You!</h1>
+
+    <p class="subtitle">
+        Your feedback makes us better. Share your experience with us!
+    </p>
+
+    <div class="welcome">
+        ✨ Every opinion matters. Thank you for taking a moment!
+    </div>
+
+    <form id="feedbackForm">
+
+        <label>👤 Your Name</label>
+        <input type="text" id="name" placeholder="Enter your name" required>
+
+        <label>🎓 Select Your Department</label>
+        <select id="department" required>
+            <option value="">Choose your department</option>
+            <option>AI & DS</option>
+            <option>CSE</option>
+            <option>IT</option>
+            <option>ECE</option>
+        </select>
+
+        <label>⭐ How was your experience?</label>
+
+        <div class="rating-options">
+            <label class="rating-card">
+                <input type="radio" name="rating" value="5" required>
+                <span>🤩</span>
+                <small>Excellent</small>
+            </label>
+
+            <label class="rating-card">
+                <input type="radio" name="rating" value="4">
+                <span>😍</span>
+                <small>Very Good</small>
+            </label>
+
+            <label class="rating-card">
+                <input type="radio" name="rating" value="3">
+                <span>😊</span>
+                <small>Good</small>
+            </label>
+
+            <label class="rating-card">
+                <input type="radio" name="rating" value="2">
+                <span>😐</span>
+                <small>Average</small>
+            </label>
+
+            <label class="rating-card">
+                <input type="radio" name="rating" value="1">
+                <span>😢</span>
+                <small>Poor</small>
+            </label>
+        </div>
+
+        <p id="ratingMessage">Choose a rating to share your reaction 💜</p>
+
+        <label>💬 Share Your Thoughts</label>
+        <textarea id="comments" placeholder="Tell us what you think..." required></textarea>
+
+        <button type="submit">Submit My Feedback 💜</button>
+
+    </form>
+
+    <p id="message"></p>
+
+    <footer>
+        Made with 💜 | VSB College of Engineering Technical Campus
+    </footer>
+
+</div>
+
+<script src="script.js"></script>
+```
+
+\</body> \</html>
+

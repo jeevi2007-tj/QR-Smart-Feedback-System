@@ -1,0 +1,664 @@
+<!DOCTYPE html><html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Feedback Admin Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script><style>
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f7f3fc;
+    color: #40334f;
+    padding: 20px;
+}
+
+.container {
+    max-width: 1100px;
+    margin: auto;
+}
+
+h1 {
+    font-size: 25px;
+    margin-bottom: 5px;
+    color: #694b91;
+}
+
+.subtitle {
+    color: #887a98;
+    margin-bottom: 20px;
+    font-size: 13px;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.card, .panel {
+    background: white;
+    padding: 15px;
+    border-radius: 12px;
+    box-shadow: 0 3px 12px rgba(80,50,110,0.07);
+}
+
+.card p {
+    font-size: 12px;
+    color: #887a98;
+}
+
+.card h2 {
+    font-size: 25px;
+    margin-top: 8px;
+    color: #7956a5;
+}
+
+.charts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+    margin-bottom: 18px;
+}
+
+.panel h3 {
+    font-size: 15px;
+    margin-bottom: 12px;
+    color: #694b91;
+}
+
+.chart-box {
+    height: 190px;
+    position: relative;
+}
+
+.table-wrap {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+th, td {
+    padding: 11px 9px;
+    text-align: left;
+    border-bottom: 1px solid #eee7f5;
+}
+
+th {
+    color: #76549a;
+    background: #f5effb;
+}
+
+td {
+    color: #554963;
+}
+
+#status {
+    font-size: 13px;
+    margin: 10px 0;
+    color: #7956a5;
+}
+
+#loginArea button {
+    padding: 9px 18px;
+    margin: 8px 0;
+    border: 0;
+    border-radius: 7px;
+    background: #7956a5;
+    color: white;
+    cursor: pointer;
+}
+
+@media(max-width: 700px) {
+    body {
+        padding: 12px;
+    }
+
+    .stats {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .charts {
+        grid-template-columns: 1fr;
+    }
+
+    .chart-box {
+        height: 180px;
+    }
+}
+</style></head><body><div class="container"><h1>Feedback Dashboard</h1>
+<p class="subtitle">Student Feedback Overview</p><div class="stats"><div class="card">
+    <p>Total Feedback</p>
+    <h2 id="totalFeedback">0</h2>
+</div>
+
+<div class="card">
+    <p>Average Rating</p>
+    <h2 id="averageRating">0</h2>
+</div>
+
+<div class="card">
+    <p>Departments</p>
+    <h2 id="totalDepartments">0</h2>
+</div>
+
+<div class="card">
+    <p>Positive Feedback</p>
+    <h2 id="positiveFeedback">0%</h2>
+</div>
+
+</div><div class="charts"><div class="panel">
+    <h3>Department-wise Feedback</h3>
+    <div class="chart-box">
+        <canvas id="departmentChart"></canvas>
+    </div>
+</div>
+
+<div class="panel">
+    <h3>Rating Distribution</h3>
+    <div class="chart-box">
+        <canvas id="ratingChart"></canvas>
+    </div>
+</div>
+
+</div><div class="panel"><h3>Recent Feedback</h3>
+
+<div id="loginArea"></div>
+
+<p id="status">Checking login...</p>
+
+<div class="table-wrap">
+
+    <table>
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Department</th>
+                <th>Rating</th>
+                <th>Comments</th>
+            </tr>
+        </thead>
+
+        <tbody id="feedbackTable"></tbody>
+
+    </table>
+
+</div>
+
+</div></div><script>
+
+const API_URL =
+"https://4bgoudadxf.execute-api.ap-south-1.amazonaws.com/feedback";
+
+const CLIENT_ID = "2v52tele9jhh05npgn8k1hppsa";
+
+const COGNITO_DOMAIN =
+"https://ap-south-1eqonykmc1.auth.ap-south-1.amazoncognito.com";
+
+const REDIRECT_URI =
+"https://d22h604luveprk.cloudfront.net/admin.html";
+
+const TOKEN_KEY = "feedback_id_token";
+
+let departmentChart = null;
+let ratingChart = null;
+
+
+// LOGIN BUTTON
+
+function showLoginButton() {
+
+    const area = document.getElementById("loginArea");
+    area.innerHTML = "";
+
+    const button = document.createElement("button");
+
+    button.textContent = "Admin Login";
+    button.onclick = login;
+
+    area.appendChild(button);
+}
+
+
+// COGNITO LOGIN
+
+async function login() {
+
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+
+    const verifier = Array.from(bytes)
+        .map(b => b.toString(16).padStart(2, "0"))
+        .join("");
+
+    sessionStorage.setItem("pkce_verifier", verifier);
+
+    const digest = await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(verifier)
+    );
+
+    const challenge = btoa(
+        String.fromCharCode(...new Uint8Array(digest))
+    )
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+
+    const state = crypto.randomUUID();
+
+    sessionStorage.setItem("oauth_state", state);
+
+    const params = new URLSearchParams({
+        client_id: CLIENT_ID,
+        response_type: "code",
+        scope: "openid email",
+        redirect_uri: REDIRECT_URI,
+        state: state,
+        code_challenge: challenge,
+        code_challenge_method: "S256"
+    });
+
+    window.location.href =
+        COGNITO_DOMAIN + "/oauth2/authorize?" + params;
+}
+
+
+// EXCHANGE LOGIN CODE FOR TOKEN
+
+async function handleLogin() {
+
+    const params = new URLSearchParams(window.location.search);
+
+    const code = params.get("code");
+
+    if (!code) return;
+
+    if (params.get("error")) {
+        throw new Error(
+            params.get("error_description") || params.get("error")
+        );
+    }
+
+    const state = params.get("state");
+
+    if (state !== sessionStorage.getItem("oauth_state")) {
+        throw new Error("Login verification failed. Please login again.");
+    }
+
+    const verifier = sessionStorage.getItem("pkce_verifier");
+
+    if (!verifier) {
+        throw new Error("Login session expired. Please login again.");
+    }
+
+    const response = await fetch(
+        COGNITO_DOMAIN + "/oauth2/token",
+        {
+            method: "POST",
+
+            headers: {
+                "Content-Type":
+                    "application/x-www-form-urlencoded"
+            },
+
+            body: new URLSearchParams({
+                grant_type: "authorization_code",
+                client_id: CLIENT_ID,
+                code: code,
+                redirect_uri: REDIRECT_URI,
+                code_verifier: verifier
+            })
+        }
+    );
+
+    if (!response.ok) {
+        throw new Error("Cognito token error: " + response.status);
+    }
+
+    const data = await response.json();
+
+    if (!data.id_token) {
+        throw new Error("ID token not received from Cognito.");
+    }
+
+    sessionStorage.setItem(TOKEN_KEY, data.id_token);
+
+    sessionStorage.removeItem("pkce_verifier");
+    sessionStorage.removeItem("oauth_state");
+
+    window.history.replaceState(
+        {},
+        document.title,
+        REDIRECT_URI
+    );
+}
+
+
+// LOGOUT
+
+function logout() {
+
+    sessionStorage.removeItem(TOKEN_KEY);
+
+    const params = new URLSearchParams({
+        client_id: CLIENT_ID,
+        logout_uri: REDIRECT_URI
+    });
+
+    window.location.href =
+        COGNITO_DOMAIN + "/logout?" + params;
+}
+
+
+// LOAD FEEDBACK
+
+async function loadFeedback() {
+
+    const status = document.getElementById("status");
+
+    try {
+
+        status.textContent = "Loading feedback...";
+
+        const token = sessionStorage.getItem(TOKEN_KEY);
+
+        const response = await fetch(API_URL, {
+
+            headers: {
+                "Authorization": "Bearer " + token
+            }
+
+        });
+
+        if (response.status === 401 || response.status === 403) {
+
+            sessionStorage.removeItem(TOKEN_KEY);
+
+            throw new Error(
+                "API authorization failed. Please login again."
+            );
+        }
+
+        if (!response.ok) {
+            throw new Error("API Error: " + response.status);
+        }
+
+        const feedback = await response.json();
+
+        if (!Array.isArray(feedback)) {
+            throw new Error("Invalid feedback data from API.");
+        }
+
+        console.log("Feedback Data:", feedback);
+
+        const total = feedback.length;
+
+        const average = total
+            ? (
+                feedback.reduce((sum, item) =>
+                    sum + Number(item.rating || 0), 0
+                ) / total
+            ).toFixed(1)
+            : "0";
+
+        const departments = [
+            ...new Set(
+                feedback.map(item => item.department || "Unknown")
+            )
+        ];
+
+        const positive = total
+            ? Math.round(
+                feedback.filter(item =>
+                    Number(item.rating) >= 4
+                ).length / total * 100
+            )
+            : 0;
+
+
+        // UPDATE CARDS
+
+        document.getElementById("totalFeedback").textContent = total;
+
+        document.getElementById("averageRating").textContent = average;
+
+        document.getElementById("totalDepartments").textContent =
+            departments.length;
+
+        document.getElementById("positiveFeedback").textContent =
+            positive + "%";
+
+
+        // DEPARTMENT CHART
+
+        const deptCounts = {};
+
+        feedback.forEach(item => {
+
+            const dept = item.department || "Unknown";
+
+            deptCounts[dept] = (deptCounts[dept] || 0) + 1;
+
+        });
+
+        if (departmentChart) {
+            departmentChart.destroy();
+        }
+
+        departmentChart = new Chart(
+            document.getElementById("departmentChart"),
+            {
+                type: "bar",
+
+                data: {
+                    labels: Object.keys(deptCounts),
+
+                    datasets: [{
+                        label: "Feedback",
+                        data: Object.values(deptCounts),
+                        backgroundColor: "#b99add",
+                        borderRadius: 5
+                    }]
+                },
+
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                precision: 0
+                            }
+                        }
+                    }
+                }
+            }
+        );
+
+
+        // RATING CHART
+
+        const ratingCounts = [1, 2, 3, 4, 5].map(rating =>
+
+            feedback.filter(item =>
+                Number(item.rating) === rating
+            ).length
+
+        );
+
+        if (ratingChart) {
+            ratingChart.destroy();
+        }
+
+        ratingChart = new Chart(
+            document.getElementById("ratingChart"),
+            {
+                type: "doughnut",
+
+                data: {
+                    labels: [
+                        "1 Star",
+                        "2 Stars",
+                        "3 Stars",
+                        "4 Stars",
+                        "5 Stars"
+                    ],
+
+                    datasets: [{
+                        data: ratingCounts,
+
+                        backgroundColor: [
+                            "#e8a6b8",
+                            "#f1c98d",
+                            "#a9c7e8",
+                            "#b9a3e5",
+                            "#91cbb7"
+                        ],
+
+                        borderWidth: 2
+                    }]
+                },
+
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+
+                    plugins: {
+                        legend: {
+                            position: "bottom",
+
+                            labels: {
+                                boxWidth: 10,
+                                padding: 10,
+
+                                font: {
+                                    size: 10
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        );
+
+
+        // RECENT FEEDBACK TABLE
+
+        const table = document.getElementById("feedbackTable");
+
+        table.innerHTML = "";
+
+        feedback.slice(-10).reverse().forEach(item => {
+
+            const row = document.createElement("tr");
+
+            [
+                item.name,
+                item.department,
+                item.rating,
+                item.comments
+            ].forEach(value => {
+
+                const cell = document.createElement("td");
+
+                cell.textContent = value ?? "-";
+
+                row.appendChild(cell);
+
+            });
+
+            table.appendChild(row);
+
+        });
+
+        status.textContent =
+            total > 0
+            ? "Feedback loaded successfully"
+            : "No feedback available yet";
+
+    } catch (error) {
+
+        console.error("Feedback Error:", error);
+
+        status.textContent = error.message;
+
+    }
+
+}
+
+
+// START DASHBOARD
+
+async function startDashboard() {
+
+    const status = document.getElementById("status");
+
+    const area = document.getElementById("loginArea");
+
+    try {
+
+        await handleLogin();
+
+        const token = sessionStorage.getItem(TOKEN_KEY);
+
+        if (!token) {
+
+            status.textContent = "Please login to view feedback.";
+
+            showLoginButton();
+
+            return;
+        }
+
+        area.innerHTML = "";
+
+        const logoutButton = document.createElement("button");
+
+        logoutButton.textContent = "Logout";
+
+        logoutButton.onclick = logout;
+
+        area.appendChild(logoutButton);
+
+        await loadFeedback();
+
+        if (!sessionStorage.getItem(TOKEN_KEY)) {
+            showLoginButton();
+        }
+
+    } catch (error) {
+
+        console.error(error);
+
+        sessionStorage.removeItem(TOKEN_KEY);
+
+        status.textContent = error.message;
+
+        showLoginButton();
+
+    }
+
+}
+
+startDashboard();
+
+</script></body>
+</html>
+
